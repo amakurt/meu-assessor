@@ -714,12 +714,7 @@ app.get('/api/cobrancas/:id/message', (req, res) => {
 // 18. BRIEFINGS MATINAIS E NOTURNOS AUTOMÁTICOS (ARTHUR)
 // ==========================================
 app.get('/api/automation/briefing/status', (req, res) => {
-    res.json({
-        success: true,
-        morningSchedule: '08:00',
-        eveningSchedule: '20:00',
-        active: true
-    });
+    res.json(cronService.getStatus());
 });
 
 app.post('/api/automation/briefing/trigger', async (req, res) => {

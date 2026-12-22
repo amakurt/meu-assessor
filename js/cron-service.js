@@ -1,7 +1,7 @@
 /**
  * MEU ASSESSOR OS · AUTOMATED CRON & DAILY BRIEFING SERVICE
- * Manages automated morning (08:00) and evening (20:00) executive briefings
- * dispatched via WhatsApp to the user's self-chat and stored in the OS feed.
+ * Manages automated morning (07:00) and evening (22:00) executive briefings
+ * in America/Sao_Paulo timezone, while keeping the assistant active 24/7.
  */
 
 const dbService = require('./db-service');
@@ -12,20 +12,55 @@ class CronService {
         this.whatsappService = null;
         this.lastMorningDate = null;
         this.lastEveningDate = null;
-        this.morningHour = 8;
+        this.morningHour = 7;
         this.morningMinute = 0;
-        this.eveningHour = 20;
+        this.eveningHour = 22;
         this.eveningMinute = 0;
+        this.timeZone = process.env.TIMEZONE || 'America/Sao_Paulo';
     }
 
     setWhatsAppService(service) {
         this.whatsappService = service;
     }
 
+    /**
+     * Returns date/time parts normalized to the configured timezone (default: America/Sao_Paulo)
+     * so schedules and date queries never drift on UTC cloud servers.
+     */
+    _getLocalDateParts(date = new Date()) {
+        const formatter = new Intl.DateTimeFormat('en-CA', {
+            timeZone: this.timeZone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+        const parts = Object.fromEntries(
+            formatter.formatToParts(date).map(p => [p.type, p.value])
+        );
+        const hours = parseInt(parts.hour, 10) % 24;
+        const minutes = parseInt(parts.minute, 10);
+        const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
+        return { dateStr, hours, minutes };
+    }
+
+    getStatus() {
+        return {
+            success: true,
+            morningSchedule: `${String(this.morningHour).padStart(2, '0')}:${String(this.morningMinute).padStart(2, '0')}`,
+            eveningSchedule: `${String(this.eveningHour).padStart(2, '0')}:${String(this.eveningMinute).padStart(2, '0')}`,
+            timeZone: this.timeZone,
+            alwaysActive24x7: true,
+            active: true
+        };
+    }
+
     start() {
         if (this.intervalId) return;
-        console.log('[CronService] ⏰ Serviço de briefings automáticos iniciado (08:00 e 20:00).');
-        
+        console.log(`[CronService] ⏰ Briefings automáticos iniciados (abertura 07:00, fechamento 22:00 · ${this.timeZone} · atendimento 24/7).`);
+
         // Verifica a cada 30 segundos se chegou o momento do briefing
         this.intervalId = setInterval(() => {
             this.checkSchedule();
@@ -43,13 +78,10 @@ class CronService {
         }
     }
 
-    checkSchedule() {
-        const now = new Date();
-        const dateStr = now.toISOString().split('T')[0];
-        const hours = now.getHours();
-        const minutes = now.getMinutes();
+    checkSchedule(now = new Date()) {
+        const { dateStr, hours, minutes } = this._getLocalDateParts(now);
 
-        // 1. Briefing Matinal (08:00)
+        // 1. Briefing Matinal / Abertura (07:00 BRT)
         if (hours === this.morningHour && minutes >= this.morningMinute && this.lastMorningDate !== dateStr) {
             this.lastMorningDate = dateStr;
             this.dispatchBriefing('morning').catch(err => {
@@ -57,7 +89,7 @@ class CronService {
             });
         }
 
-        // 2. Briefing Noturno (20:00)
+        // 2. Briefing Noturno / Fechamento do Dia (22:00 BRT)
         if (hours === this.eveningHour && minutes >= this.eveningMinute && this.lastEveningDate !== dateStr) {
             this.lastEveningDate = dateStr;
             this.dispatchBriefing('evening').catch(err => {
@@ -72,8 +104,13 @@ class CronService {
     generateBriefingText(type = 'morning') {
         const allData = dbService.getAll();
         const now = new Date();
-        const todayStr = now.toISOString().split('T')[0];
-        const formattedDate = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+        const { dateStr: todayStr } = this._getLocalDateParts(now);
+        const formattedDate = now.toLocaleDateString('pt-BR', {
+            timeZone: this.timeZone,
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long'
+        });
 
         if (type === 'morning') {
             // Eventos de hoje
@@ -109,9 +146,9 @@ class CronService {
                 debtsSection = `\n💰 *Finanças (Bernardo):* ${todayDebts.length} conta(s) com vencimento hoje (Total: R$ ${total.toFixed(2)}).`;
             }
 
-            return `*Arthur* · Diretor de Operações\n\n🌅 *Briefing Matinal Executivo*\n${formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1)}\n\n📅 *Agenda de Hoje (Clara):*\n${eventsSection}\n\n🎯 *Prioridades do Dia (Sara):*\n${tasksSection}${debtsSection}\n\nTenha um dia produtivo! Estaremos a postos por aqui.`;
+            return `*Arthur* · Diretor de Operações\n\n🌅 *Briefing Matinal Executivo*\n${formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1)}\n\n📅 *Agenda de Hoje (Clara):*\n${eventsSection}\n\n🎯 *Prioridades do Dia (Sara):*\n${tasksSection}${debtsSection}\n\nTenha um dia produtivo! Estaremos a postos por aqui 24h.`;
         } else {
-            // Noturno
+            // Noturno / Fechamento do dia (até 22:00 BRT)
             const todayTxs = (allData.transactions || []).filter(t => t.date === todayStr);
             const totalSpent = todayTxs
                 .filter(t => t.type === 'despesa')
@@ -120,9 +157,9 @@ class CronService {
                 .filter(t => t.type === 'receita')
                 .reduce((acc, t) => acc + (parseFloat(t.amount) || 0), 0);
 
-            // Amanhã
+            // Amanhã (também no fuso oficial)
             const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-            const tomorrowStr = tomorrow.toISOString().split('T')[0];
+            const { dateStr: tomorrowStr } = this._getLocalDateParts(tomorrow);
             const tomorrowEvents = (allData.events || []).filter(e => e.date === tomorrowStr);
 
             let tomorrowSection = '';
@@ -132,16 +169,20 @@ class CronService {
                 tomorrowSection = '  • Agenda livre para amanhã até o momento.';
             }
 
-            return `*Arthur* · Diretor de Operações\n\n🌙 *Fechamento do Dia*\n${formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1)}\n\n📊 *Balanço Financeiro de Hoje (Bernardo):*\n  • Total de despesas registradas: R$ ${totalSpent.toFixed(2)}\n  • Receitas / Entradas: R$ ${totalIncome.toFixed(2)}\n\n📅 *Visão Prévia de Amanhã (Clara):*\n${tomorrowSection}\n\nDescanse bem! Seu painel está 100% conciliado e sincronizado.`;
+            return `*Arthur* · Diretor de Operações\n\n🌙 *Fechamento do Dia*\n${formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1)}\n\n📊 *Balanço Financeiro de Hoje (Bernardo):*\n  • Total de despesas registradas: R$ ${totalSpent.toFixed(2)}\n  • Receitas / Entradas: R$ ${totalIncome.toFixed(2)}\n\n📅 *Visão Prévia de Amanhã (Clara):*\n${tomorrowSection}\n\nDescanse bem! Seu painel está 100% conciliado e sigo ativo 24h caso precise de algo na madrugada.`;
         }
     }
 
     /**
-     * Dispara o briefing imediatamente e envia pelo WhatsApp se disponível
+     * Dispara o briefing imediatamente e envia pelo WhatsApp sem gerar auto-eco
      */
     async dispatchBriefing(type = 'morning') {
         const text = this.generateBriefingText(type);
-        const timeStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const timeStr = new Date().toLocaleTimeString('pt-BR', {
+            timeZone: this.timeZone,
+            hour: '2-digit',
+            minute: '2-digit'
+        });
 
         // Salva nas mensagens do chat e notificações internas do KIT OS
         dbService.addChatMessage({
@@ -164,11 +205,21 @@ class CronService {
         let sentViaWhatsApp = false;
         if (this.whatsappService && this.whatsappService.isReady && this.whatsappService.isReady()) {
             try {
-                const selfJid = this.whatsappService.sock?.user?.id?.split(':')[0] + '@s.whatsapp.net';
-                if (selfJid) {
-                    await this.whatsappService.sock.sendMessage(selfJid, { text });
-                    sentViaWhatsApp = true;
-                    console.log(`[CronService] Briefing (${type}) enviado para WhatsApp (${selfJid}).`);
+                if (typeof this.whatsappService.sendSelfMessage === 'function') {
+                    const res = await this.whatsappService.sendSelfMessage(text);
+                    sentViaWhatsApp = !!res?.sent;
+                } else {
+                    const selfJid = this.whatsappService.sock?.user?.id?.split(':')[0] + '@s.whatsapp.net';
+                    if (selfJid) {
+                        const sent = await this.whatsappService.sock.sendMessage(selfJid, { text });
+                        if (sent?.key?.id && this.whatsappService.sentMessageIds) {
+                            this.whatsappService.sentMessageIds.add(sent.key.id);
+                        }
+                        sentViaWhatsApp = true;
+                    }
+                }
+                if (sentViaWhatsApp) {
+                    console.log(`[CronService] Briefing (${type}) enviado para WhatsApp.`);
                 }
             } catch (err) {
                 console.warn('[CronService] Não foi possível enviar briefing pelo WhatsApp:', err.message);

@@ -747,3 +747,31 @@ Refinar e modernizar a estrutura do Antigravity Kit (`.agent/`), eliminando lega
 
 4. **Calibração de Agilidade no `GEMINI.md` (P2):**
    - Introduzido o modo **Fast-Track** para execução imediata sem perguntas redundantes quando o usuário já der instruções claras ou confirmar um plano previamente delineado.
+
+
+---
+
+## 📅 Sessão 22/12/2026 - Correção de Descriptografia WhatsApp (Bad MAC), Anti-Eco e Cron 07h/22h (24/7)
+
+### 🎯 Objetivos da Sessão
+1. Diagnosticar por que comandos enviados na madrugada via WhatsApp não receberam resposta nem foram salvos na agenda.
+2. Ajustar os horários dos briefings automáticos para abertura às **07:00** e fechamento do dia às **22:00** (fuso `America/Sao_Paulo`), mantendo o atendimento 100% ativo **24 horas por dia**.
+
+### 🔍 Causa-Raiz Identificada na VPS Oracle Cloud
+- **Sessão Signal dessincronizada (`Bad MAC`):** O log `/home/ubuntu/.pm2/logs/meu-assessor-error.log` acumulou 53 MB (88.413 ocorrências) de `Session error: Error: Bad MAC` para o próprio `@lid` (`203697514668060_1.0`), impedindo a descriptografia de mensagens recebidas no auto-chat antes de chegarem ao `messages.upsert`.
+- **Respostas truncadas no Gemini:** Em chamadas pontuais, o modelo retornou apenas o prefixo (`*KIT* ·` / `*Clara*`) dentro de `maxOutputTokens: 600` sem retry automático.
+- **Auto-eco de Briefings e Fuso UTC:** O `CronService` usava `getHours()` no relógio UTC da VPS e enviava briefings do `*Arthur*` sem registrar o ID em `sentMessageIds`, fazendo o próprio robô responder aos próprios briefings.
+
+### 🛠️ Correções Implementadas e Validação
+- **`js/whatsapp-service.js`:**
+  - Adicionado `makeCacheableSignalKeyStore` no `auth.keys` para evitar condições de corrida em disco que corrompem o ratchet Signal (`Bad MAC`).
+  - Configurados `msgRetryCounterCache`, `getMessage`, `enableAutoSessionRecreation: true`, `syncFullHistory: false`, `markOnlineOnConnect: false` e `shouldIgnoreJid` para ignorar grupos/broadcasts/newsletters sem sujar chaves locais.
+  - Adicionados backoff exponencial de reconexão sem timers duplicados, diagnóstico explícito de `CIPHERTEXT`, helper `sendSelfMessage()` e filtro `isBotEchoMessage()` cobrindo todos os assessores.
+- **`js/cron-service.js` & `server.js`:**
+  - Briefings atualizados para **07:00** (abertura) e **22:00** (fechamento do dia) usando `Intl.DateTimeFormat` no fuso `America/Sao_Paulo` (evitando erro de data/hora em servidores UTC), com operação contínua 24/7.
+  - Endpoint `GET /api/automation/briefing/status` integrado a `cronService.getStatus()`.
+- **`js/gemini-service.js`:**
+  - Junção segura de `parts` não-thought, retry automático para respostas curtas/truncadas (`< 20` chars ou `MAX_TOKENS`), fallback estável para `gemini-2.5-flash` e `maxOutputTokens: 1500`.
+- **`tests/test-conversational-flows.js`:**
+  - Adicionados 4 novos testes cobrindo Cron 07h/22h, conversão UTC -> BRT, filtro anti-eco e rastreamento de mensagens.
+  - **Resultado (`npm test`):** 44 PASSARAM | 0 FALHARAM.

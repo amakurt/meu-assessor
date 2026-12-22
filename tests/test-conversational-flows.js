@@ -641,6 +641,43 @@ async function runTests() {
         assert.strictEqual(pushPayloadReceived.data.tab, 'financas');
     });
 
+    console.log('\n--- 8. TESTES DE RESILIÊNCIA WHATSAPP, CRON 07H/22H & ANTI-ECO ---');
+
+    test('1. CronService: Abertura 07:00 e Fechamento 22:00 com operação 24/7 ativa', () => {
+        const status = cronService.getStatus();
+        assert.strictEqual(status.morningSchedule, '07:00', 'Abertura deve ser às 07:00');
+        assert.strictEqual(status.eveningSchedule, '22:00', 'Fechamento deve ser às 22:00');
+        assert.strictEqual(status.alwaysActive24x7, true, 'Sistema deve permanecer ativo 24/7');
+        assert.strictEqual(status.timeZone, 'America/Sao_Paulo', 'Fuso oficial deve ser America/Sao_Paulo');
+    });
+
+    test('2. CronService: Conversão correta de UTC para America/Sao_Paulo (07h e 22h)', () => {
+        // 10:00 UTC = 07:00 BRT
+        const morningUtc = new Date('2026-12-22T10:00:00.000Z');
+        const morningParts = cronService._getLocalDateParts(morningUtc);
+        assert.strictEqual(morningParts.dateStr, '2026-12-22');
+        assert.strictEqual(morningParts.hours, 7);
+
+        // 01:00 UTC do dia seguinte = 22:00 BRT do dia 22 (sem virar o dia prematuramente)
+        const eveningUtc = new Date('2026-12-23T01:00:00.000Z');
+        const eveningParts = cronService._getLocalDateParts(eveningUtc);
+        assert.strictEqual(eveningParts.dateStr, '2026-12-22');
+        assert.strictEqual(eveningParts.hours, 22);
+    });
+
+    test('3. WhatsAppService: Filtro anti-eco ignora briefings do Arthur mas libera comandos reais', () => {
+        assert.strictEqual(whatsappService.isBotEchoMessage('*Arthur* · Diretor de Operações\n\n🌅 *Briefing Matinal Executivo*'), true);
+        assert.strictEqual(whatsappService.isBotEchoMessage('*KIT* · Seu Assessor Pessoal\n\nOK'), true);
+        assert.strictEqual(whatsappService.isBotEchoMessage('Agenda uma reunião amanhã às 10h com o João'), false);
+        assert.strictEqual(whatsappService.isBotEchoMessage('KIT, agenda dentista sexta às 14h'), false);
+    });
+
+    test('4. WhatsAppService: Rastreamento de mensagens enviadas para getMessage e deduplicação', () => {
+        whatsappService._trackSentMessage({ key: { id: 'msg-test-track-1' } }, 'Resposta teste');
+        assert.strictEqual(whatsappService.sentMessageIds.has('msg-test-track-1'), true);
+        assert.deepStrictEqual(whatsappService.sentMessageStore.get('msg-test-track-1'), { conversation: 'Resposta teste' });
+    });
+
     // Limpeza final do banco de teste
     try {
         testDb.sqlite.close();

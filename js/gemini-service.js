@@ -44,7 +44,7 @@ class GeminiService {
                             const isTransient = errMsg.includes('high demand') || errMsg.includes('Resource has been exhausted') || parsed.error.code === 503 || parsed.error.code === 429;
 
                             if (isTransient && attempt <= 3) {
-                                const fallbackModel = attempt >= 2 ? 'gemini-3.8-flash' : modelToUse;
+                                const fallbackModel = attempt >= 2 ? 'gemini-2.5-flash' : modelToUse;
                                 console.warn(`[Gemini] ${errMsg} (Tentativa ${attempt}). Tentando novamente com modelo ${fallbackModel}...`);
                                 await new Promise(r => setTimeout(r, 1200 * attempt));
                                 try {
@@ -56,9 +56,28 @@ class GeminiService {
                             }
                             return reject(new Error(errMsg));
                         }
-                        const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text;
+                        const candidate = parsed.candidates?.[0];
+                        const parts = candidate?.content?.parts || [];
+                        const text = parts
+                            .filter(p => !p.thought && typeof p.text === 'string')
+                            .map(p => p.text)
+                            .join('')
+                            .trim();
+
+                        // Protege contra respostas truncadas apenas com o cabeçalho (ex: "*KIT* ·" ou "*Clara*")
+                        if (text && (text.length < 20 || candidate?.finishReason === 'MAX_TOKENS') && attempt <= 2) {
+                            console.warn(`[Gemini] Resposta curta/truncada (${text.length} chars, finish=${candidate?.finishReason}). Retentando (tentativa ${attempt + 1})...`);
+                            await new Promise(r => setTimeout(r, 500));
+                            try {
+                                const retryResult = await this._executeGeminiRequest(requestBody, attempt + 1, modelToUse);
+                                return resolve(retryResult);
+                            } catch (retryErr) {
+                                return resolve(text);
+                            }
+                        }
+
                         if (text) {
-                            resolve(text.trim());
+                            resolve(text);
                         } else {
                             reject(new Error('Resposta vazia do Gemini'));
                         }
@@ -237,7 +256,7 @@ Se a mensagem for apenas conversa ou dúvida teórica sem alteração de dados, 
             ],
             generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 600
+                maxOutputTokens: 1500
             }
         });
 
@@ -282,7 +301,7 @@ Em seguida, apresente a confirmação ou recibo da ação.`;
             ],
             generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 600
+                maxOutputTokens: 1500
             }
         });
 
