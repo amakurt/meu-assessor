@@ -3,12 +3,13 @@
  * Provides offline shell support, caching of static assets and fast native-like launching.
  */
 
-const CACHE_NAME = 'kit-os-cache-v1.3';
+const CACHE_NAME = 'kit-os-cache-v1.4';
 
 const STATIC_ASSETS = [
     '/',
     '/index.html',
     '/styles/main.css',
+    '/styles/tahoe.css',
     '/favicon.svg',
     '/manifest.json',
     '/images/icon-192.png',

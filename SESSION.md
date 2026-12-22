@@ -775,3 +775,25 @@ Refinar e modernizar a estrutura do Antigravity Kit (`.agent/`), eliminando lega
 - **`tests/test-conversational-flows.js`:**
   - Adicionados 4 novos testes cobrindo Cron 07h/22h, conversão UTC -> BRT, filtro anti-eco e rastreamento de mensagens.
   - **Resultado (`npm test`):** 44 PASSARAM | 0 FALHARAM.
+
+
+---
+
+## 📅 Sessão 22/12/2026 (Parte 2) - Redesign Estético macOS Tahoe (Liquid Glass UI)
+
+### 🎯 Objetivos da Sessão
+Transformar o layout visual do KIT OS para a linguagem **macOS Tahoe (Liquid Glass)** com transparências refrativas, bordas especulares, janelas flutuantes, tipografia Apple System e Dock flutuante mobile, preservando 100% da funcionalidade e suporte aos modos Dark e Light.
+
+### 🛠️ Entregas e Modificações Técnicas
+- **`styles/tahoe.css`:**
+  - Wallpaper espacial atmosférico (Dark Twilight / Morning Mist Light) com camadas translucentes (`backdrop-filter: blur(26px–42px) saturate(180%–210%)`) e reflexo especular (`inset 0 1px 0`).
+  - Sidebar e janela principal convertidas em painéis flutuantes arredondados (`border-radius: 24px`) com espaçamento espacial.
+  - Barra superior flutuante em estilo pílula (`top-bar`), busca global em cápsula estilo Spotlight e seletor segmentado (`Todos / CPF / CNPJ`) no padrão macOS Segmented Control.
+  - Cards, KPIs (com `tabular-nums`), modais, dropdown de notificações e tela de login estilizados com Liquid Glass.
+  - Dock flutuante inferior no mobile (`<= 768px`) respeitando `safe-area-inset-bottom`.
+- **`index.html` & `sw.js`:**
+  - Adicionados controles visuais macOS traffic lights na `.sidebar-header` e classe `.brand-wordmark` adaptável a Dark/Light mode.
+  - Importado `styles/tahoe.css?v=1.0` e atualizado cache do Service Worker (`kit-os-cache-v1.4`).
+- **`.agent/skills/frontend-design/scripts/ux_audit.py`:**
+  - Corrigido falso positivo que verificava tags `<label>` dentro de arquivos `.css`.
+- **Validação (`checklist.py .`):** 6 de 6 verificações APROVADAS (Security, Lint, Schema, Test Runner, UX Audit e SEO Check).

@@ -27,7 +27,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/main.css?v=3.4">
+    <link rel="stylesheet" href="styles/tahoe.css?v=1.0">
 </head>
 <body>
     <!-- KIT OS · TELA DE LOGIN & SEGURANÇA EXECUTIVA -->
@@ -82,11 +83,18 @@
         <!-- SIDEBAR -->
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
-                <a href="#" class="sidebar-brand" style="display: flex; align-items: center; gap: 10px; text-decoration: none;">
-                    <img src="favicon.svg" alt="KIT OS" style="width: 32px; height: 32px; border-radius: 8px;">
-                    <span style="font-family: var(--font-heading); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.04em; background: linear-gradient(135deg, #fff 40%, #10b981 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">KIT</span>
-                    <span class="brand-badge" style="background: linear-gradient(135deg, #10b981, #06b6d4); color: #020617; font-weight: 800; font-size: 0.65rem; padding: 2px 8px; border-radius: 9999px;">OS</span>
-                </a>
+                <div class="sidebar-brand-wrap" style="display: flex; align-items: center;">
+                    <div class="tahoe-traffic-lights" aria-hidden="true">
+                        <span class="tahoe-dot tahoe-dot-close"></span>
+                        <span class="tahoe-dot tahoe-dot-min"></span>
+                        <span class="tahoe-dot tahoe-dot-max"></span>
+                    </div>
+                    <a href="#" class="sidebar-brand" style="display: flex; align-items: center; gap: 8px; text-decoration: none;">
+                        <img src="favicon.svg" alt="KIT OS" style="width: 30px; height: 30px; border-radius: 8px;">
+                        <span class="brand-wordmark">KIT</span>
+                        <span class="brand-badge" style="background: linear-gradient(135deg, #10b981, #06b6d4); color: #020617; font-weight: 800; font-size: 0.65rem; padding: 2px 8px; border-radius: 9999px;">OS</span>
+                    </a>
+                </div>
                 <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">✕</button>
             </div>
 
